@@ -1,0 +1,15 @@
+[Unit]
+Description=TKU iClass Auto Rollcall Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tku-rollcall-rs
+ExecStart=/opt/tku-rollcall-rs/tku-rollcall-rs
+Restart=always
+RestartSec=5
+Environment=RUST_LOG=tku_rollcall_rs=info
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+# 將 your-domain.example.com 換成你的網域，Caddy 會自動申請並續期 HTTPS 憑證
+your-domain.example.com {
+    reverse_proxy 127.0.0.1:8787
+}

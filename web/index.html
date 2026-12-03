@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>iClass 自動簽到助手</title>
+  <style>
+    :root {
+      --bg: #0b0e1a;
+      --bg-card: #12172a;
+      --bg-card-2: #171d33;
+      --border: #252c48;
+      --text: #f1f5f9;
+      --muted: #8b95b5;
+      --purple: #7c7cf8;
+      --blue: #5b7cfa;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at 80% 18%, rgba(91, 124, 250, 0.12), transparent 40%), var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      background: rgba(11, 14, 26, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(37, 44, 72, 0.7);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .brand-bars { display: grid; gap: 3px; width: 18px; }
+    .brand-bars span { display: block; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--blue), var(--purple)); }
+    .brand-bars span:nth-child(2) { width: 13px; }
+    .brand-bars span:nth-child(3) { width: 8px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .live-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(124, 124, 248, 0.45);
+      background: rgba(124, 124, 248, 0.15);
+      color: #c4b5fd;
+    }
+    .icon-btn {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .container { max-width: 560px; margin: 0 auto; padding: 16px; }
+    .tab-page { display: none; gap: 14px; }
+    .tab-page.active { display: grid; }
+
+    .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+    .date-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .hero-title { font-size: 26px; font-weight: 800; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .hero-title .accent { color: var(--purple); }
+    .hero-sub { font-size: 13px; color: var(--muted); }
+    .clock-box { text-align: right; }
+    .clock-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .clock-time { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .card {
+      background: linear-gradient(160deg, rgba(23, 29, 51, 0.95), rgba(16, 20, 38, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--green-bg);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .status-pill.paused {
+      background: var(--amber-bg);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .hero-card-body { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 14px 0 18px; }
+    .status-kicker { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .status-headline { font-size: 20px; font-weight: 700; margin: 0 0 6px; }
+    .status-desc { font-size: 13px; color: var(--muted); }
+
+    .radar-ring {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .radar-ring span {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1px solid rgba(124, 124, 248, 0.25);
+    }
+    .radar-ring span:nth-child(2) { inset: 12px; border-color: rgba(124, 124, 248, 0.45); }
+    .radar-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--purple);
+      box-shadow: 0 0 18px rgba(124, 124, 248, 0.9);
+      animation: pulse 2s infinite;
+    }
+    .radar-ring.paused .radar-core { background: var(--amber); box-shadow: none; animation: none; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.25); opacity: 0.7; }
+    }
+
+    .divider { border-top: 1px solid rgba(37, 44, 72, 0.8); margin: 14px 0; }
+    .timer-header { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+    .timer-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .timer-btn {
+      border: 1px solid var(--border);
+      background: #14192e;
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .timer-btn.active {
+      border-color: var(--purple);
+      background: rgba(124, 124, 248, 0.16);
+      color: #e0e7ff;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .metrics-inline { display: flex; gap: 20px; }
+    .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .metric-val { font-size: 16px; font-weight: 700; }
+    .metric-val.accent { color: var(--purple); }
+
+    .toggle-btn {
+      border: 1px solid var(--border);
+      background: #232942;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toggle-btn.start { background: linear-gradient(135deg, var(--blue), var(--purple)); border-color: transparent; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .stat-bar {
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(91, 124, 250, 0.14);
+      color: #93c5fd;
+    }
+    .stat-bar.green { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+    .stat-bar.amber { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+    .stat-name { font-size: 11px; color: var(--muted); }
+    .stat-value { font-size: 17px; font-weight: 800; line-height: 1.2; }
+    .stat-sub { font-size: 11px; color: var(--muted); }
+
+    .activity-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .activity-kicker { font-size: 11px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+    .activity-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .search-input {
+      width: 125px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1120;
+      color: var(--text);
+      font-size: 12px;
+    }
+    .log-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: grid;
+      gap: 7px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+    }
+    .log-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #0d1120;
+      border: 1px solid #1d243c;
+      line-height: 1.4;
+    }
+    .ts { color: var(--muted); margin-right: 6px; }
+
+    .field-input, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0d1120;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .primary-btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #fff;
+      cursor: pointer;
+    }
+    .pill-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #0d1120;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(15, 19, 36, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    .nav-btn.active { color: var(--purple); }
+    .nav-ico { font-size: 17px; line-height: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-bars"><span></span><span></span><span></span></div>
+      <span>iClass</span>
+    </div>
+    <div class="topbar-right">
+      <span class="live-pill">LIVE</span>
+      <button class="icon-btn" onclick="refreshAll()" title="立即同步">↻</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
+      <select id="account-select" class="field-input" onchange="switchAccount(this.value)" style="flex:1;padding:9px 12px;font-weight:600;"></select>
+      <button class="timer-btn active" onclick="openSettingsTab()" style="white-space:nowrap;">+ 帳號</button>
+    </div>
+
+    <!-- TAB 1: 控制台 -->
+    <section class="tab-page active" id="tab-dashboard">
+      <div class="hero">
+        <div>
+          <div class="date-label" id="today-date">--</div>
+          <h1 class="hero-title">自動簽到<span class="accent">助手</span></h1>
+          <div class="hero-sub" id="hero-sub">監控中，系統將自動偵測並完成點名。</div>
+        </div>
+        <div class="clock-box">
+          <div class="clock-label">現在時間</div>
+          <div class="clock-time" id="live-clock">--:--</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="status-pill" id="status-pill"><span class="dot"></span><span id="pill-text">監控執行中</span></div>
+
+        <div class="hero-card-body">
+          <div>
+            <div class="status-kicker">目前狀態</div>
+            <div class="status-headline" id="status-headline">系統正在自動監控點名</div>
+            <div class="status-desc" id="status-desc">排程會依間隔自動檢查簽到條件。</div>
+          </div>
+          <div class="radar-ring" id="radar-ring">
+            <span></span><span></span><div class="radar-core"></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="timer-header">◷ 定時停止 <span id="timer-countdown" style="color:#c4b5fd;"></span></div>
+        <div class="timer-pills" id="timer-pills">
+          <button class="timer-btn active" onclick="setTimer(null, this)">不限</button>
+          <button class="timer-btn" onclick="setTimer(30, this)">30 分</button>
+          <button class="timer-btn" onclick="setTimer(60, this)">1 小時</button>
+          <button class="timer-btn" onclick="setTimer(120, this)">2 小時</button>
+          <button class="timer-btn" onclick="setTimer(180, this)">3 小時</button>
+          <button class="timer-btn" onclick="setCustomTimer(this)">自訂</button>
+        </div>
+
+        <div class="card-footer">
+          <div class="metrics-inline">
+            <div>
+              <div class="metric-label">檢查次數</div>
+              <div class="metric-val" id="metric-checks">0</div>
+            </div>
+            <div>
+              <div class="metric-label">執行階段</div>
+              <div class="metric-val accent" id="metric-phase">監控點名中</div>
+            </div>
+          </div>
+          <button class="toggle-btn" id="toggle-btn" onclick="toggleMonitor()">● 停止監控</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-bar">↗</div>
+          <div class="stat-name">監控狀態</div>
+          <div class="stat-value" id="stat-monitor">執行中</div>
+          <div class="stat-sub">點擊按鈕切換</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-bar green">✓</div>
+          <div class="stat-name">本次已查</div>
+          <div class="stat-value" id="stat-checks">0 次</div>
+          <div class="stat-sub">本次啟動後累計</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-bar amber">◔</div>
+          <div class="stat-name">執行狀態</div>
+          <div class="stat-value" id="stat-phase">監控點名中</div>
+          <div class="stat-sub" id="stat-rollcall-sub">目前無點名</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="activity-head">
+          <div>
+            <div class="activity-kicker">LIVE ACTIVITY</div>
+            <div class="activity-title">即時執行紀錄</div>
+          </div>
+          <input class="search-input" id="log-search" placeholder="搜尋..." oninput="renderLogs()">
+        </div>
+        <div class="log-list" id="logs"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QR 簽到 -->
+    <section class="tab-page" id="tab-qr">
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:17px;">QR Code 簽到</h2>
+        <div class="hero-sub" style="margin-bottom:12px;">手機直接拍照上傳解碼，或貼上掃描結果送出。</div>
+        <input type="file" id="qr-file" accept="image/*" capture="environment" onchange="uploadQrImage(this)" style="margin-bottom:12px;">
+        <div style="display:flex;gap:8px;">
+          <input class="field-input" type="text" id="qr-text" placeholder="貼上 QR 內容 / 網址">
+          <button class="primary-btn" onclick="submitQrText()" style="white-space:nowrap;">送出</button>
+        </div>
+        <div class="hero-sub" id="qr-feedback" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 排程與課程 -->
+    <section class="tab-page" id="tab-schedule">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:17px;">自動監控排程（EMIS 課表）</h2>
+          <button class="timer-btn active" onclick="syncEmisSchedule()">從校務系統查詢課表</button>
+        </div>
+        <div class="hero-sub" style="margin-bottom:10px;">勾選課程並儲存後，到了當節上課時間會自動開啟監控。</div>
+        <div style="display:grid;gap:8px;" id="schedule-list"><div class="hero-sub">尚未同步課表時間，請點右上角查詢</div></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
+          <button class="primary-btn" onclick="saveScheduleSelection()">儲存勾選排程</button>
+          <span class="hero-sub" id="schedule-feedback"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:17px;">進行中點名</h2>
+          <button class="timer-btn active" onclick="refreshAll()">立即同步</button>
+        </div>
+        <div style="display:grid;gap:8px;" id="rollcalls-list"><div class="hero-sub">目前無進行中點名</div></div>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:17px;">我的課程（<span id="courses-count">0</span>）</h2>
+        <div style="display:grid;gap:8px;" id="courses-list"><div class="hero-sub">尚未同步課程</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 設定 -->
+    <section class="tab-page" id="tab-settings">
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:17px;">已管理帳號列表</h2>
+        <div style="display:grid;gap:8px;margin-bottom:12px;" id="accounts-manage-list"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:17px;">新增 / 更新帳號</h2>
+        <div class="hero-sub" id="account-info" style="margin-bottom:12px;">載入中...</div>
+        <div style="display:grid;gap:10px;">
+          <input class="field-input" type="text" id="acc-user" placeholder="淡江學號（username）" autocomplete="username">
+          <input class="field-input" type="password" id="acc-pass" placeholder="密碼（password）" autocomplete="current-password">
+          <button class="primary-btn" onclick="saveAccount()">新增 / 儲存並同步課表</button>
+        </div>
+        <div class="hero-sub" id="acc-feedback" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:17px;">存取 PIN 碼</h2>
+        <input class="field-input" type="password" id="pin-input" placeholder="若有設定 web.pin 請在此輸入">
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('dashboard', this)"><span class="nav-ico">⌂</span><span>控制台</span></button>
+    <button class="nav-btn" onclick="switchTab('qr', this)"><span class="nav-ico">▣</span><span>QR</span></button>
+    <button class="nav-btn" onclick="switchTab('schedule', this)"><span class="nav-ico">◔</span><span>排程</span></button>
+    <button class="nav-btn" onclick="switchTab('settings', this)"><span class="nav-ico">⚙</span><span>設定</span></button>
+  </nav>
+
+  <script>
+    let allLogs = [];
+    let currentAccount = localStorage.getItem("tku_account") || "";
+    let scheduleDirty = false;
+    let lastCoursesSignature = "";
+    const pinInput = document.getElementById("pin-input");
+    pinInput.value = localStorage.getItem("tku_pin") || "";
+    pinInput.addEventListener("change", () => {
+      localStorage.setItem("tku_pin", pinInput.value.trim());
+      refreshStatus();
+      connectEvents();
+    });
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const days = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+      document.getElementById("today-date").textContent =
+        `${days[now.getDay()]}，${now.getMonth() + 1} 月 ${now.getDate()} 日`;
+      document.getElementById("live-clock").textContent =
+        `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function openSettingsTab() {
+      const btn = document.querySelectorAll(".nav-btn")[3];
+      switchTab("settings", btn);
+    }
+
+    function switchAccount(username) {
+      currentAccount = username || "";
+      scheduleDirty = false;
+      lastCoursesSignature = "";
+      localStorage.setItem("tku_account", currentAccount);
+      refreshStatus();
+      connectEvents();
+    }
+
+    function authQuery() {
+      const params = new URLSearchParams();
+      const p = pinInput.value.trim();
+      if (p) params.set("pin", p);
+      if (currentAccount) params.set("account", currentAccount);
+      const q = params.toString();
+      return q ? `?${q}` : "";
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderLogs() {
+      const kw = (document.getElementById("log-search").value || "").trim().toLowerCase();
+      const box = document.getElementById("logs");
+      const filtered = kw ? allLogs.filter(e => (e.message || "").toLowerCase().includes(kw)) : allLogs;
+      box.innerHTML = filtered.slice(0, 50).map(evt =>
+        `<div class="log-item"><span class="ts">[${esc(evt.timestamp)}]</span><span>${esc(evt.message)}</span></div>`
+      ).join("");
+    }
+
+    function pushLocalLog(evt) {
+      allLogs.unshift(evt);
+      if (allLogs.length > 80) allLogs.pop();
+      renderLogs();
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch(`/api/status${authQuery()}`);
+        if (res.status === 401) {
+          document.getElementById("account-info").textContent = "需要 PIN 碼才能存取（請至「設定」輸入）";
+          return;
+        }
+        const data = await res.json();
+        if (data.active_account) {
+          currentAccount = data.active_account;
+          localStorage.setItem("tku_account", currentAccount);
+        }
+
+        const sel = document.getElementById("account-select");
+        const accList = data.accounts || [];
+        if (accList.length) {
+          sel.innerHTML = accList.map(a => {
+            const label = a.user_name ? `${a.user_name} (${a.username})` : a.username;
+            const st = a.monitor_enabled ? "監控中" : "已暫停";
+            return `<option value="${esc(a.username)}" ${a.username === currentAccount ? "selected" : ""}>${esc(label)} · ${st}</option>`;
+          }).join("");
+        } else {
+          sel.innerHTML = `<option value="">尚未設定帳號（請點 + 帳號）</option>`;
+        }
+
+        const manageBox = document.getElementById("accounts-manage-list");
+        if (manageBox) {
+          manageBox.innerHTML = accList.length
+            ? accList.map(a => `
+                <div class="pill-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <div style="font-weight:700;">${esc(a.user_name || a.username)} <span style="color:var(--muted)">(${esc(a.username)})</span></div>
+                    <div style="color:var(--muted);font-size:12px;">${a.monitor_enabled ? "監控中" : "已暫停"} · 課表 ${a.schedule_count} 堂 · 課程 ${a.course_count} 門</div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="timer-btn active" onclick="switchAccount('${esc(a.username)}')">切換</button>
+                    <button class="timer-btn" onclick="deleteAccount('${esc(a.username)}')">刪除</button>
+                  </div>
+                </div>
+              `).join("")
+            : `<div class="hero-sub">尚未新增任何帳號</div>`;
+        }
+
+        const on = !!data.monitor_enabled;
+        const sem = data.semester_name ? ` | 學期: ${data.semester_name}` : "";
+        const displayUser = data.user_name
+          ? `${data.user_name} (${data.user_no || data.username || ""})`
+          : (data.username || "未設定");
+        document.getElementById("account-info").textContent =
+          `${data.school}${sem} | ${displayUser} | 狀態: ${data.auth_status}`;
+        const accUser = document.getElementById("acc-user");
+        if (accUser && !accUser.value && data.username) {
+          accUser.value = data.username;
+        }
+
+        const pill = document.getElementById("status-pill");
+        pill.className = on ? "status-pill" : "status-pill paused";
+        document.getElementById("pill-text").textContent = on ? "監控執行中" : "監控已暫停";
+        document.getElementById("radar-ring").className = on ? "radar-ring" : "radar-ring paused";
+        const greeting = data.user_name ? `Hi, ${data.user_name}｜` : "";
+        document.getElementById("hero-sub").textContent = on
+          ? `${greeting}監控中，系統將自動偵測並完成點名。`
+          : `${greeting}已暫停，點擊啟動按鈕恢復背景監控。`;
+        document.getElementById("status-headline").textContent = on ? "系統正在自動監控點名" : "監控目前為暫停狀態";
+        document.getElementById("toggle-btn").textContent = on ? "● 停止監控" : "▶ 啟動監控";
+        document.getElementById("toggle-btn").className = on ? "toggle-btn" : "toggle-btn start";
+
+        document.getElementById("metric-checks").textContent = data.check_count ?? 0;
+        document.getElementById("metric-phase").textContent = data.phase || (on ? "監控點名中" : "已暫停");
+        document.getElementById("stat-monitor").textContent = on ? "執行中" : "已暫停";
+        document.getElementById("stat-checks").textContent = `${data.check_count ?? 0} 次`;
+        document.getElementById("stat-phase").textContent = data.phase || "-";
+
+        const rem = data.auto_stop_remaining_secs;
+        document.getElementById("timer-countdown").textContent =
+          rem != null ? `（剩餘 ${Math.ceil(rem / 60)} 分鐘）` : "";
+
+        const rcs = data.active_rollcalls || [];
+        document.getElementById("stat-rollcall-sub").textContent =
+          rcs.length ? `進行中 ${rcs.length} 場` : "目前無點名";
+        document.getElementById("rollcalls-list").innerHTML = rcs.length
+          ? rcs.map(r => `<div class="pill-item">#${esc(r.rollcall_id)} [${esc(r.source)}] ${esc(r.course_title)} - ${esc(r.title)}</div>`).join("")
+          : `<div class="hero-sub">目前無進行中點名</div>`;
+
+        const courses = data.courses || [];
+        document.getElementById("courses-count").textContent = courses.length;
+        const coursesSig = `${currentAccount}:${courses.map(c => c.id).join(",")}`;
+        if (coursesSig !== lastCoursesSignature) {
+          lastCoursesSignature = coursesSig;
+          document.getElementById("courses-list").innerHTML = courses.length
+            ? courses.map(c => {
+                const meta = [c.instructors, c.course_code || c.id].filter(Boolean).join(" · ");
+                const dates = (c.start_date || c.end_date) ? ` | ${c.start_date || "?"} ~ ${c.end_date || "?"}` : "";
+                return `<div class="pill-item" onclick="toggleCourseDetail(${c.id})" style="cursor:pointer;">
+                  <div style="font-weight:700;">${esc(c.name)}</div>
+                  <div style="color:var(--muted);font-size:12px;margin-top:3px;">${esc(meta)}${esc(dates)}</div>
+                  <div id="course-detail-${c.id}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);">載入中...</div>
+                </div>`;
+              }).join("")
+            : `<div class="hero-sub">尚未同步課程</div>`;
+        }
+
+        if (!scheduleDirty) {
+          renderScheduleSlots(data.schedule || []);
+        }
+
+        allLogs = (data.recent_events || []).slice().reverse();
+        renderLogs();
+      } catch (_) {
+        document.getElementById("hero-sub").textContent = "無法連線至本機服務";
+      }
+    }
+
+    async function toggleMonitor() {
+      await fetch(`/api/monitor/toggle${authQuery()}`, { method: "POST" });
+      await refreshStatus();
+    }
+
+    async function setTimer(minutes, btn) {
+      document.querySelectorAll(".timer-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      await fetch(`/api/monitor/timer${authQuery()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ minutes })
+      });
+      await refreshStatus();
+    }
+
+    async function setCustomTimer(btn) {
+      const val = prompt("請輸入幾分鐘後自動停止（0 代表不限）：", "45");
+      if (val === null) return;
+      const mins = parseInt(val, 10);
+      if (isNaN(mins) || mins < 0) return;
+      await setTimer(mins === 0 ? null : mins, btn);
+    }
+
+    async function refreshAll() {
+      await fetch(`/api/refresh${authQuery()}`, { method: "POST" });
+      await refreshStatus();
+    }
+
+    function markScheduleDirty() {
+      scheduleDirty = true;
+      const fb = document.getElementById("schedule-feedback");
+      if (fb) fb.textContent = "有未儲存的勾選變更";
+    }
+
+    function renderScheduleSlots(slots) {
+      const box = document.getElementById("schedule-list");
+      if (!box) return;
+      if (!slots.length) {
+        box.innerHTML = `<div class="hero-sub">尚未同步課表時間，請點右上角「從校務系統查詢課表」</div>`;
+        return;
+      }
+      const wdNames = ["", "週一", "週二", "週三", "週四", "週五", "週六", "週日"];
+      box.innerHTML = slots.map(s => `
+        <label class="pill-item" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+          <input type="checkbox" class="sched-chk" value="${esc(s.id)}" ${s.enabled ? "checked" : ""} onchange="markScheduleDirty()" style="margin-top:3px;width:18px;height:18px;">
+          <div>
+            <div style="font-weight:700;">${esc(wdNames[s.weekday] || s.weekday)} ${esc(s.start_time)}~${esc(s.end_time)}（${esc(s.period_label)}）</div>
+            <div style="color:var(--muted);font-size:12px;margin-top:2px;">${esc(s.course_name)}</div>
+          </div>
+        </label>
+      `).join("");
+    }
+
+    async function syncEmisSchedule() {
+      const fb = document.getElementById("schedule-feedback");
+      fb.textContent = "登入校務系統查詢課表中...";
+      try {
+        scheduleDirty = false;
+        const res = await fetch(`/api/schedule/sync-emis${authQuery()}`, { method: "POST" });
+        const data = await res.json();
+        fb.textContent = data.message || (data.ok ? "同步完成" : "同步失敗");
+        await refreshStatus();
+      } catch (_) {
+        fb.textContent = "查詢失敗";
+      }
+    }
+
+    async function saveScheduleSelection() {
+      const fb = document.getElementById("schedule-feedback");
+      const enabled_ids = Array.from(document.querySelectorAll(".sched-chk:checked")).map(el => el.value);
+      fb.textContent = "儲存中...";
+      try {
+        const res = await fetch(`/api/schedule/save${authQuery()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled_ids })
+        });
+        const data = await res.json();
+        scheduleDirty = false;
+        fb.textContent = data.message || (data.ok ? "已儲存" : "儲存失敗");
+        await refreshStatus();
+      } catch (_) {
+        fb.textContent = "儲存失敗";
+      }
+    }
+
+    async function toggleCourseDetail(courseId) {
+      const box = document.getElementById(`course-detail-${courseId}`);
+      if (!box) return;
+      if (box.style.display === "block") {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      box.textContent = "載入課程詳情與出缺勤紀錄中...";
+      try {
+        const [detailRes, rcRes] = await Promise.all([
+          fetch(`/api/courses/${courseId}${authQuery()}`),
+          fetch(`/api/courses/${courseId}/rollcalls${authQuery()}`)
+        ]);
+        const detail = await detailRes.json();
+        const rcData = await rcRes.json();
+        const list = rcData.rollcalls || (Array.isArray(rcData) ? rcData : []);
+        const statusMap = {
+          on_call_fine: "出席",
+          on_call: "出席",
+          absent: "曠課",
+          late: "遲到",
+          leave: "請假",
+          early_leave: "早退"
+        };
+        const credit = detail.credit != null ? `學分: ${detail.credit}` : "";
+        const dept = detail.department && detail.department.name ? `系所: ${detail.department.name}` : "";
+        const infoLine = [dept, credit].filter(Boolean).join(" | ");
+        const rcHtml = list.length
+          ? list.slice(0, 10).map(r => {
+              const st = statusMap[r.status] || r.status || "未知";
+              const dt = (r.created_at || r.rollcall_time || "").slice(0, 10);
+              return `<div>• ${esc(dt)} ${esc(r.title || "點名")} — <strong style="color:var(--text)">${esc(st)}</strong></div>`;
+            }).join("")
+          : "<div>目前尚無歷史點名紀錄</div>";
+        box.innerHTML = (infoLine ? `<div style="margin-bottom:6px;">${esc(infoLine)}</div>` : "") + rcHtml;
+      } catch (_) {
+        box.textContent = "載入課程資料失敗";
+      }
+    }
+
+    async function saveAccount() {
+      const username = document.getElementById("acc-user").value.trim();
+      const password = document.getElementById("acc-pass").value;
+      const fb = document.getElementById("acc-feedback");
+      if (!username || !password) {
+        fb.textContent = "請輸入帳號與密碼";
+        return;
+      }
+      fb.textContent = "儲存並嘗試登入中...";
+      const res = await fetch(`/api/account${authQuery()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      fb.textContent = data.message || (data.ok ? "成功" : "失敗");
+      if (data.ok) {
+        currentAccount = username;
+        localStorage.setItem("tku_account", currentAccount);
+      }
+      document.getElementById("acc-pass").value = "";
+      await refreshStatus();
+      connectEvents();
+    }
+
+    async function deleteAccount(username) {
+      if (!confirm(`確定移除帳號 ${username}？`)) return;
+      await fetch(`/api/accounts/delete${authQuery()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username })
+      });
+      if (currentAccount === username) {
+        currentAccount = "";
+        localStorage.removeItem("tku_account");
+      }
+      await refreshStatus();
+      connectEvents();
+    }
+
+    async function submitQrText() {
+      const raw = document.getElementById("qr-text").value.trim();
+      const fb = document.getElementById("qr-feedback");
+      if (!raw) return;
+      fb.textContent = "送出中...";
+      const res = await fetch(`/api/rollcall/qr${authQuery()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw })
+      });
+      const data = await res.json();
+      fb.textContent = data.message || (data.ok ? "成功" : "失敗");
+      await refreshStatus();
+    }
+
+    async function uploadQrImage(input) {
+      const file = input.files && input.files[0];
+      const fb = document.getElementById("qr-feedback");
+      if (!file) return;
+      fb.textContent = "正在辨識 QR Code 並簽到...";
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`/api/rollcall/qr-image${authQuery()}`, {
+        method: "POST",
+        body: form
+      });
+      const data = await res.json();
+      fb.textContent = data.message || (data.ok ? "成功" : "失敗");
+      input.value = "";
+      await refreshStatus();
+    }
+
+    let es = null;
+    function connectEvents() {
+      if (es) es.close();
+      es = new EventSource(`/api/events${authQuery()}`);
+      es.addEventListener("log", (e) => {
+        try { pushLocalLog(JSON.parse(e.data)); } catch (_) {}
+      });
+    }
+
+    refreshStatus();
+    connectEvents();
+    setInterval(refreshStatus, 10000);
+  </script>
+</body>
+</html>

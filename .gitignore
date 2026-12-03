@@ -1,0 +1,8 @@
+/target/
+config.toml
+state/
+PLAN.md
+*.exe
+*.pdb
+*.log
+.env

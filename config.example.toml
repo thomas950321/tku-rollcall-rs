@@ -1,0 +1,23 @@
+# TKU iClass 自動點名設定檔（請複製為 config.toml 並填入資訊）
+
+[account]
+username = ""
+password = ""
+# 選填：若遇到 SSO 改版無法自動登入，可直接貼上 iclass.tku.edu.tw 的 Cookie 字串
+manual_cookie = ""
+
+[monitor]
+enabled = false
+poll_interval_secs = 5
+# 防誤開延遲：偵測到點名後至少等待幾秒再出手
+confirm_delay_secs = 3
+device_id = "tku-rollcall-rs"
+number_concurrency = 16
+# 選填：雷達空答案失敗時的備援座標（淡江淡水校區可依需求填入）
+# fallback_latitude = 25.175
+# fallback_longitude = 121.450
+
+[web]
+bind = "0.0.0.0:8787"
+# 選填：設定手機網頁存取 PIN 碼（留空則不驗證）
+pin = ""
